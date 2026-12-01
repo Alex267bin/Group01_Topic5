@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý và bảo trì phương tiện</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">VEHICLE MANAGEMENT SYSTEM</p>
+      <h1>Quản lý và bảo trì phương tiện</h1>
+      <p class="subtitle">Theo dõi phương tiện, lịch bảo trì và tình trạng sự cố.</p>
+    </div>
+    <span class="system-status"><span></span> Hệ thống</span>
+  </header>
+
+  <main class="container">
+    <section class="section-heading">
+      <div>
+        <h2>Tổng quan hệ thống</h2>
+        <p>Các chỉ số được lấy trực tiếp từ cơ sở dữ liệu.</p>
+      </div>
+      <button id="refresh-button" type="button">Làm mới dữ liệu</button>
+    </section>
+
+    <section class="stats-grid" aria-live="polite">
+      <article class="stat-card"><span>Tổng phương tiện</span><strong id="vehicles">—</strong></article>
+      <article class="stat-card warning"><span>Sắp đến hạn</span><strong id="due-soon">—</strong></article>
+      <article class="stat-card danger"><span>Quá hạn bảo trì</span><strong id="overdue">—</strong></article>
+      <article class="stat-card"><span>Sự cố chưa xử lý</span><strong id="incidents">—</strong></article>
+      <article class="stat-card"><span>Phiếu đang xử lý</span><strong id="orders">—</strong></article>
+    </section>
+
+    <section class="notice">
+      <h2>Trạng thái triển khai</h2>
+      <p>Đây là phiên bản nền tảng. Các module phương tiện, ODO, sự cố, vật tư và phiếu bảo trì sẽ được tích hợp theo từng GitHub Issue.</p>
+    </section>
+    <p id="error-message" class="error" role="status"></p>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
