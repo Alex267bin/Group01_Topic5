@@ -48,9 +48,10 @@ python -m pip install -r requirements.txt
 
 ```bash
 python -m database.db
+python -m database.seed
 ```
 
-Database được tạo tại `instance/vehicle_maintenance.db`.
+Database được tạo tại `instance/vehicle_maintenance.db`. Lệnh seed thêm dữ liệu minh họa giả định để kiểm tra dashboard; có thể chạy lại mà không tạo bản ghi trùng.
 
 ### 4. Chạy Flask
 
