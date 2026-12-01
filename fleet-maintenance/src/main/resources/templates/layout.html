@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:fragment="shell(title, content)">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:replace="${title}">Quản lý đội xe</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">Quản lý đội xe</div>
+    <nav aria-label="Menu chính">
+      <a th:each="item : ${menu}"
+         th:href="@{${item.path()}}"
+         th:text="${item.label()}"
+         th:classappend="${item.path() == currentPath} ? 'active'"
+         th:attr="aria-current=${item.path() == currentPath} ? 'page'">Mục menu</a>
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <span class="who"><strong th:text="${userName}">user</strong><span class="role" th:text="${roleLabel}">Vai trò</span></span>
+      <form th:action="@{/logout}" method="post">
+        <button class="btn-ghost" type="submit">Đăng xuất</button>
+      </form>
+    </header>
+    <main class="content">
+      <th:block th:replace="${content}">Nội dung trang</th:block>
+    </main>
+  </div>
+</div>
+</body>
+</html>

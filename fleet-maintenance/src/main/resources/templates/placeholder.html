@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: shell(~{::title}, ~{::section})}">
+<head>
+  <title th:text="${pageTitle} + ' | Quản lý đội xe'">Trang</title>
+</head>
+<body>
+<section class="page">
+  <h1 th:text="${pageTitle}">Tên màn hình</h1>
+  <p class="empty">Màn hình này chưa có nội dung. Thay file này bằng template riêng khi làm tới chức năng tương ứng.</p>
+</section>
+</body>
+</html>
