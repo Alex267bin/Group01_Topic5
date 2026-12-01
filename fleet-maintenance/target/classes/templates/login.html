@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập | Quản lý đội xe</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="login-body">
+<main class="login-card">
+  <h1>Quản lý đội xe</h1>
+  <p class="sub">Đăng nhập để theo dõi phương tiện và lịch bảo trì.</p>
+  <p class="alert" th:if="${param.error}" role="alert">Sai tên đăng nhập hoặc mật khẩu. Hãy nhập lại.</p>
+  <p class="info" th:if="${param.logout}">Bạn đã đăng xuất.</p>
+  <form th:action="@{/login}" method="post">
+    <label for="username">Tên đăng nhập</label>
+    <input id="username" name="username" type="text" autocomplete="username" autofocus required>
+    <label for="password">Mật khẩu</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Đăng nhập</button>
+  </form>
+  <details class="demo">
+    <summary>Tài khoản demo (mật khẩu 123456)</summary>
+    <ul>
+      <li>admin: quản trị viên</li>
+      <li>dieuphoi: điều phối viên đội xe</li>
+      <li>taixe: tài xế</li>
+      <li>kythuat: kỹ thuật viên</li>
+    </ul>
+  </details>
+</main>
+</body>
+</html>
