@@ -8,13 +8,17 @@ VALUES
 
 INSERT OR IGNORE INTO maintenance_schedules
 (vehicle_id, schedule_name, interval_odo, interval_days, next_due_odo, next_due_date, warning_before_odo, warning_before_days)
-SELECT id, 'Bảo dưỡng định kỳ', 5000, 180, 25000, date('now', '+20 day'), 500, 15
-FROM vehicles WHERE vehicle_code = 'VH-001';
+SELECT v.id, 'Bảo dưỡng định kỳ', 5000, 180, 25000, date('now', '+20 day'), 500, 15
+FROM vehicles v
+WHERE v.vehicle_code = 'VH-001'
+  AND NOT EXISTS (SELECT 1 FROM maintenance_schedules s WHERE s.vehicle_id = v.id AND s.schedule_name = 'Bảo dưỡng định kỳ');
 
 INSERT OR IGNORE INTO maintenance_schedules
 (vehicle_id, schedule_name, interval_odo, interval_days, next_due_odo, next_due_date, warning_before_odo, warning_before_days)
-SELECT id, 'Bảo dưỡng định kỳ', 10000, 180, 58000, date('now', '-10 day'), 500, 15
-FROM vehicles WHERE vehicle_code = 'VH-002';
+SELECT v.id, 'Bảo dưỡng định kỳ', 10000, 180, 58000, date('now', '-10 day'), 500, 15
+FROM vehicles v
+WHERE v.vehicle_code = 'VH-002'
+  AND NOT EXISTS (SELECT 1 FROM maintenance_schedules s WHERE s.vehicle_id = v.id AND s.schedule_name = 'Bảo dưỡng định kỳ');
 
 INSERT OR IGNORE INTO spare_parts
 (part_code, part_name, unit, unit_price, quantity_in_stock, min_quantity)
