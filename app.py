@@ -1,13 +1,27 @@
 from flask import Flask, jsonify, render_template
 
 from database.db import get_connection, init_db
+from routes.incidents import incidents_bp
+from routes.spare_parts import spare_parts_bp
 
 app = Flask(__name__)
+app.register_blueprint(incidents_bp)
+app.register_blueprint(spare_parts_bp)
 
 
 @app.get("/")
 def index():
     return render_template("index.html")
+
+
+@app.get("/incidents")
+def incidents_page():
+    return render_template("incidents.html")
+
+
+@app.get("/spare-parts")
+def spare_parts_page():
+    return render_template("spare_parts.html")
 
 
 @app.get("/api/health")
