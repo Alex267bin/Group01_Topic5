@@ -85,3 +85,31 @@ Mở trình duyệt tại http://127.0.0.1:5000.
 2. Không sửa trực tiếp `main`.
 3. Tạo Pull Request, mô tả Issue liên quan và kết quả kiểm thử.
 4. Chỉ merge sau khi kiểm tra tích hợp.
+
+
+## Module Issue #7 – Sự cố và vật tư phụ tùng
+
+### Giao diện
+- Báo cáo sự cố: `/incidents`
+- Danh mục vật tư: `/spare-parts`
+
+### API sự cố
+- `GET /api/incidents`: danh sách sự cố; hỗ trợ lọc `?status=OPEN`.
+- `POST /api/incidents`: tạo báo cáo sự cố.
+- `PATCH /api/incidents/{id}/status`: chuyển trạng thái tuần tự `OPEN → PROCESSING → RESOLVED`.
+- `POST /api/incidents/{id}/maintenance-order`: tạo phiếu bảo trì liên kết với sự cố; mỗi sự cố chỉ tạo một phiếu từ endpoint này.
+
+### API vật tư
+- `GET /api/spare-parts?q=...`: tra cứu danh mục.
+- `POST /api/spare-parts`: thêm vật tư.
+- `PUT /api/spare-parts/{id}`: cập nhật thông tin và đơn giá.
+- `DELETE /api/spare-parts/{id}`: ngừng sử dụng vật tư (xóa mềm).
+
+### Kiểm thử
+Chạy bộ kiểm thử API Issue #7 bằng:
+```bash
+python -m unittest discover -s tests -v
+```
+
+### Tài liệu mô hình
+Sơ đồ Use Case, Activity và Sequence: `docs/vehicle-maintenance/part-2-diagrams.md`.
