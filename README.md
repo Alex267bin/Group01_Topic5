@@ -1,1 +1,86 @@
-# Group01_Topic5
+# Hệ thống quản lý và bảo trì phương tiện
+
+Ứng dụng web quản lý phương tiện, số ODO, lịch bảo trì, phiếu bảo trì, sự cố và vật tư phụ tùng.
+
+## Công nghệ
+
+- Python 3.10+
+- Flask
+- SQLite
+- HTML, CSS, JavaScript
+
+## Cấu trúc hiện tại
+
+```text
+Group01_Topic5/
+├── app.py
+├── requirements.txt
+├── database/
+│   ├── db.py
+│   └── schema.sql
+├── instance/                 # Tự tạo khi khởi tạo database
+├── templates/
+│   └── index.html
+└── static/
+    ├── css/style.css
+    └── js/app.js
+```
+
+## Chạy dự án trên macOS / Linux
+
+### 1. Clone và chuyển sang branch nền tảng
+
+```bash
+git clone https://github.com/Alex267bin/Group01_Topic5.git
+cd Group01_Topic5
+git checkout feature/vehicle-maintenance-foundation
+```
+
+### 2. Tạo môi trường Python
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### 3. Khởi tạo SQLite
+
+```bash
+python -m database.db
+```
+
+Database được tạo tại `instance/vehicle_maintenance.db`.
+
+### 4. Chạy Flask
+
+```bash
+flask --app app run --debug
+```
+
+Mở trình duyệt tại http://127.0.0.1:5000.
+
+## API nền tảng
+
+| Method | Endpoint | Mục đích |
+|---|---|---|
+| GET | `/api/health` | Kiểm tra trạng thái ứng dụng |
+| GET | `/api/dashboard` | Lấy số liệu tổng quan |
+
+## Quy ước trạng thái
+
+- Phương tiện: `AVAILABLE`, `MAINTENANCE`, `INACTIVE`.
+- Hạn bảo trì: `AVAILABLE`, `DUE_SOON`, `OVERDUE`.
+- Phiếu bảo trì: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`.
+- Báo cáo sự cố: `OPEN`, `PROCESSING`, `RESOLVED`.
+
+## Tiến độ
+
+Đây là nhánh nền tảng ban đầu. Schema SQLite, Flask app, dashboard và hai API kiểm tra/tổng quan đã được tạo. Các API nghiệp vụ và dữ liệu mẫu sẽ được bổ sung theo từng GitHub Issue.
+
+## Quy trình đóng góp
+
+1. Tạo branch riêng từ nhánh nền tảng hoặc nhánh tích hợp đã thống nhất.
+2. Không sửa trực tiếp `main`.
+3. Tạo Pull Request, mô tả Issue liên quan và kết quả kiểm thử.
+4. Chỉ merge sau khi kiểm tra tích hợp.
