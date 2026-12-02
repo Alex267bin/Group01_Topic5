@@ -38,9 +38,10 @@ def vehicle_payload(data):
     vehicle_status = str(data.get("vehicle_status", "AVAILABLE")).upper()
     if vehicle_status not in VEHICLE_STATUSES:
         raise ValueError("Trạng thái phương tiện không hợp lệ.")
-    current_odo = int(data.get("current_odo", 0))
-    if current_odo < 0:
-        raise ValueError("ODO không được âm.")
+    raw_odo = data.get("current_odo", 0)
+    current_odo = int(raw_odo)
+    if str(raw_odo).strip() != str(current_odo) or current_odo < 0:
+        raise ValueError("ODO phải là số nguyên không âm.")
     return {
         "vehicle_code": vehicle_code,
         "license_plate": license_plate,
@@ -132,8 +133,8 @@ def update_vehicle(vehicle_id):
         ).fetchone()
         if not existing:
             return fail("Không tìm thấy phương tiện.", 404)
-        if item["current_odo"] < existing["current_odo"]:
-            return fail("ODO mới không được nhỏ hơn ODO hiện tại. Hãy dùng API cập nhật ODO để lưu lịch sử.", 400)
+        if item["current_odo"] != existing["current_odo"]:
+            return fail("Không cập nhật ODO qua biểu mẫu chỉnh sửa. Hãy dùng chức năng cập nhật ODO để lưu lịch sử.", 400)
         try:
             db.execute("""
                 UPDATE vehicles SET vehicle_code=:vehicle_code, license_plate=:license_plate,
@@ -236,6 +237,12 @@ def create_schedule(vehicle_id):
     except (TypeError, ValueError):
         return fail("Thông số chu kỳ và cảnh báo không hợp lệ.")
     next_due_date = data.get("next_due_date") or None
+    if next_due_date:
+        from datetime import date
+        try:
+            date.fromisoformat(next_due_date)
+        except (TypeError, ValueError):
+            return fail("Ngày đến hạn phải theo định dạng YYYY-MM-DD.")
     with get_connection() as db:
         if not db.execute("SELECT id FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone():
             return fail("Không tìm thấy phương tiện.", 404)
