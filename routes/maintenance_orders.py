@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request
 
 from database.db import get_connection
+from services.maintenance import complete_vehicle_schedules
 
 maintenance_orders_bp = Blueprint("maintenance_orders", __name__, url_prefix="/api/maintenance-orders")
 VALID_STATUSES = {"PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"}
@@ -210,6 +211,19 @@ def update_order_status(order_id):
 
         started_at = datetime.now().isoformat(timespec="seconds") if target == "IN_PROGRESS" else None
         completed_at = datetime.now().isoformat(timespec="seconds") if target == "COMPLETED" else None
+
+        if target == "COMPLETED":
+            # Recalculate the amount from persisted line items before finalizing.
+            total_cost = db.execute(
+                "SELECT COALESCE(SUM(line_total), 0) AS total FROM maintenance_items WHERE order_id = ?",
+                (order_id,)
+            ).fetchone()["total"]
+            db.execute("UPDATE maintenance_orders SET total_cost = ? WHERE id = ?", (total_cost, order_id))
+            vehicle_id = db.execute(
+                "SELECT vehicle_id FROM maintenance_orders WHERE id = ?", (order_id,)
+            ).fetchone()["vehicle_id"]
+            schedule_updates = complete_vehicle_schedules(db, vehicle_id)
+
         db.execute("""
             UPDATE maintenance_orders
             SET status = ?, started_at = COALESCE(?, started_at),
@@ -218,5 +232,6 @@ def update_order_status(order_id):
         """, (target, started_at, completed_at, order_id))
     return jsonify({
         "id": order_id, "status": target,
-        "message": "Đã cập nhật trạng thái phiếu bảo trì."
+        "message": "Đã cập nhật trạng thái phiếu bảo trì.",
+        "schedule_updates": schedule_updates if target == "COMPLETED" else []
     })
