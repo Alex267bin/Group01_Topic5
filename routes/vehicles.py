@@ -157,8 +157,9 @@ def update_odo(vehicle_id):
     if not isinstance(data, dict):
         return fail("Dữ liệu phải là JSON object.")
     try:
-        new_odo = int(data.get("new_odo"))
-        if new_odo < 0:
+        raw_odo = data.get("new_odo")
+        new_odo = int(raw_odo)
+        if str(raw_odo).strip() != str(new_odo) or new_odo < 0:
             raise ValueError()
     except (TypeError, ValueError):
         return fail("ODO mới phải là số nguyên không âm.")
