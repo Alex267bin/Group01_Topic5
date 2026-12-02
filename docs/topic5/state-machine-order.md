@@ -13,7 +13,7 @@ stateDiagram-v2
     [*] --> PENDING: createMaintenanceOrder()
     PENDING --> IN_PROGRESS: approveAndStart() [materialsAvailable] / deductStock()
     PENDING --> CANCELLED: cancelOrder()
-    IN_PROGRESS --> COMPLETED: completeOrder() / calculateCost(), updateMaintenanceSchedule()
+    IN_PROGRESS --> COMPLETED: completeOrder() / recordCompletion()
     IN_PROGRESS --> CANCELLED: cancelOrder() / restoreIssuedStock()
 
     COMPLETED --> [*]
@@ -45,4 +45,4 @@ stateDiagram-v2
 - Việc kiểm tra và trừ kho phải nằm trong cùng một giao dịch cơ sở dữ liệu.
 - Phiếu IN_PROGRESS bị hủy phải hoàn lại lượng vật tư đã xuất.
 - Phiếu COMPLETED và CANCELLED là trạng thái kết thúc, không được chuyển tiếp.
-- Việc cập nhật lịch bảo trì tiếp theo khi hoàn thành phải dùng ODO và chu kỳ bảo trì được cấu hình cho phương tiện.
+- API phiếu hiện ghi nhận thời điểm hoàn tất và trạng thái; cập nhật lịch bảo trì kế tiếp theo ODO/chu kỳ cần tích hợp với module lịch bảo trì trước khi xem là chức năng đã hoàn thành.
