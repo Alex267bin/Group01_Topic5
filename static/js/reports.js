@@ -17,13 +17,13 @@ async function loadReports() {
     document.getElementById("average-cost").textContent = money(summary.average_cost);
     document.getElementById("vehicle-count").textContent = summary.vehicle_count;
 
-    const vehicles = await json("/api/reports/by-vehicle");
+    const vehicles = await json("/api/reports/by-vehicle" + (year ? "?year=" + year : ""));
     document.getElementById("vehicle-report").innerHTML = vehicles.map(v =>
-      `<tr><td>${v.vehicle_code}</td><td>${v.license_plate}</td><td>${v.completed_orders}</td><td>${money(v.total_cost)}</td><td><button data-history="${v.vehicle_id}">Xem</button></td></tr>`
+      `<tr><td>${v.vehicle_code}</td><td>${v.license_plate}</td><td>${v.completed_orders}</td><td>${money(v.labor_cost)}</td><td>${money(v.material_cost)}</td><td>${money(v.total_cost)}</td><td><button data-history="${v.vehicle_id}">Xem</button></td></tr>`
     ).join("");
     const periods = await json("/api/reports/by-period?period=month");
     document.getElementById("period-report").innerHTML = periods.map(p =>
-      `<tr><td>${p.period}</td><td>${p.completed_orders}</td><td>${money(p.total_cost)}</td></tr>`
+      `<tr><td>${p.period}</td><td>${p.completed_orders}</td><td>${money(p.labor_cost)}</td><td>${money(p.material_cost)}</td><td>${money(p.total_cost)}</td></tr>`
     ).join("");
     document.querySelectorAll("[data-history]").forEach(button => button.addEventListener("click", () => loadHistory(button.dataset.history)));
     reportMessage.textContent = "";
