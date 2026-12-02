@@ -1,58 +1,48 @@
-# State Machine Diagram - Order
+# State Machine Diagram – Phiếu bảo trì
 
-## 1. Overview
+## 1. Mục tiêu
 
-This diagram describes the lifecycle of an Order
-in the Flash Sale E-commerce system.
+Biểu đồ mô tả vòng đời của một **phiếu bảo trì phương tiện** trong hệ thống quản lý và bảo trì phương tiện.
 
-## 2. State Machine Diagram
+## 2. Biểu đồ trạng thái
 
 ```mermaid
 stateDiagram-v2
     direction LR
 
-    [*] --> Pending: createOrder() [stockAvailable >= qty] / reserveStock() & startTimer()
+    [*] --> PENDING: createMaintenanceOrder()
+    PENDING --> IN_PROGRESS: approveAndStart() [materialsAvailable] / deductStock()
+    PENDING --> CANCELLED: cancelOrder()
+    IN_PROGRESS --> COMPLETED: completeOrder() / calculateCost(), updateMaintenanceSchedule()
+    IN_PROGRESS --> CANCELLED: cancelOrder() / restoreIssuedStock()
 
-    Pending --> Paid: paymentSucceeded [within 15 mins] / confirmStockDeduction()
-
-    Pending --> Cancelled: paymentFailed [retriesExceeded] / releaseStock()
-
-    Pending --> Cancelled: timeoutExpired [time > 15 mins] / releaseStock()
-
-    Paid --> Shipping: dispatchOrder [packageReady] / notifyCarrier()
-
-    Shipping --> Completed: deliveryConfirmed [customerSigned] / closeOrder()
-
-    Cancelled --> [*]
-    Completed --> [*]
+    COMPLETED --> [*]
+    CANCELLED --> [*]
 ```
 
-## 3. State Descriptions
+## 3. Mô tả trạng thái
 
-| State | Description |
+| Trạng thái | Ý nghĩa |
 |---|---|
-| Pending | Order created, stock temporarily reserved |
-| Paid | Payment successful |
-| Cancelled | Order cancelled and reserved stock released |
-| Shipping | Order dispatched to carrier |
-| Completed | Order successfully delivered |
+| PENDING | Phiếu đã được tạo và đang chờ duyệt; vật tư chưa bị trừ kho |
+| IN_PROGRESS | Phiếu đã được duyệt; vật tư cần dùng đã được kiểm tra và xuất kho |
+| COMPLETED | Công việc bảo trì đã hoàn tất; ghi nhận chi phí và cập nhật lịch bảo trì kế tiếp |
+| CANCELLED | Phiếu bị hủy; nếu đã xuất vật tư thì phải hoàn kho |
 
-## 4. Events and Actions
+## 4. Sự kiện và điều kiện chuyển trạng thái
 
-| Event | Guard Condition | Action |
+| Sự kiện | Trạng thái đích | Điều kiện / hành động |
 |---|---|---|
-| createOrder() | stockAvailable >= qty | reserveStock(), startTimer() |
-| paymentSucceeded | within 15 mins | confirmStockDeduction() |
-| paymentFailed | retriesExceeded | releaseStock() |
-| timeoutExpired | time > 15 mins | releaseStock() |
-| dispatchOrder | packageReady | notifyCarrier() |
-| deliveryConfirmed | customerSigned | closeOrder() |
+| createMaintenanceOrder() | PENDING | Phương tiện hợp lệ, có ít nhất một hạng mục |
+| approveAndStart() | IN_PROGRESS | Kiểm tra đủ tồn kho cho toàn bộ vật tư trước khi trừ kho |
+| cancelOrder() | CANCELLED | Chỉ cho phép khi phiếu đang PENDING hoặc IN_PROGRESS |
+| completeOrder() | COMPLETED | Chỉ cho phép khi phiếu đang IN_PROGRESS; ghi nhận thời điểm hoàn tất |
 
-## 5. Business Rules
+## 5. Quy tắc nghiệp vụ
 
-- An Order starts in Pending state.
-- Stock must be reserved before payment processing.
-- Payment must succeed within 15 minutes.
-- Failed or expired orders must release reserved stock.
-- A successfully paid order can enter Shipping.
-- A delivered order enters Completed.
+- Phiếu mới được tạo ở trạng thái PENDING.
+- Chỉ phiếu PENDING mới được duyệt để chuyển sang IN_PROGRESS.
+- Việc kiểm tra và trừ kho phải nằm trong cùng một giao dịch cơ sở dữ liệu.
+- Phiếu IN_PROGRESS bị hủy phải hoàn lại lượng vật tư đã xuất.
+- Phiếu COMPLETED và CANCELLED là trạng thái kết thúc, không được chuyển tiếp.
+- Việc cập nhật lịch bảo trì tiếp theo khi hoàn thành phải dùng ODO và chu kỳ bảo trì được cấu hình cho phương tiện.
