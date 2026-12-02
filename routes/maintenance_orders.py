@@ -230,6 +230,20 @@ def update_order_status(order_id):
                 completed_at = COALESCE(?, completed_at)
             WHERE id = ?
         """, (target, started_at, completed_at, order_id))
+
+        vehicle_id = db.execute(
+            "SELECT vehicle_id FROM maintenance_orders WHERE id = ?", (order_id,)
+        ).fetchone()["vehicle_id"]
+        if target == "IN_PROGRESS":
+            db.execute(
+                "UPDATE vehicles SET vehicle_status = 'MAINTENANCE', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (vehicle_id,)
+            )
+        elif target == "CANCELLED" and current == "IN_PROGRESS":
+            db.execute(
+                "UPDATE vehicles SET vehicle_status = 'AVAILABLE', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (vehicle_id,)
+            )
     return jsonify({
         "id": order_id, "status": target,
         "message": "Đã cập nhật trạng thái phiếu bảo trì.",
