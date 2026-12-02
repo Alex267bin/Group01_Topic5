@@ -1,26 +1,37 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from app import app
-from database.db import get_connection, init_db
+from database import db
 
 
 class MaintenanceOrderApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        init_db()
+        cls.temp_dir = tempfile.TemporaryDirectory()
+        cls.original_database_path = db.DATABASE_PATH
+        db.DATABASE_PATH = Path(cls.temp_dir.name) / "maintenance-test.db"
+        db.init_db()
+        app.config.update(TESTING=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        db.DATABASE_PATH = cls.original_database_path
+        cls.temp_dir.cleanup()
 
     def setUp(self):
         self.client = app.test_client()
-        with get_connection() as db:
-            db.execute("DELETE FROM maintenance_items")
-            db.execute("DELETE FROM maintenance_orders")
-            db.execute("DELETE FROM incident_reports")
-            db.execute("DELETE FROM spare_parts")
-            db.execute("DELETE FROM maintenance_schedules")
-            db.execute("DELETE FROM odo_history")
-            db.execute("DELETE FROM vehicles")
-            db.execute("INSERT INTO vehicles (vehicle_code, license_plate, vehicle_type, current_odo) VALUES ('TEST-01', 'TEST-01', 'CAR', 1000)")
-            db.execute("INSERT INTO spare_parts (part_code, part_name, unit, unit_price, quantity_in_stock, min_quantity) VALUES ('TEST-P1', 'Test filter', 'piece', 100, 5, 1)")
+        with db.get_connection() as connection:
+            connection.execute("DELETE FROM maintenance_items")
+            connection.execute("DELETE FROM maintenance_orders")
+            connection.execute("DELETE FROM incident_reports")
+            connection.execute("DELETE FROM spare_parts")
+            connection.execute("DELETE FROM maintenance_schedules")
+            connection.execute("DELETE FROM odo_history")
+            connection.execute("DELETE FROM vehicles")
+            connection.execute("INSERT INTO vehicles (vehicle_code, license_plate, vehicle_type, current_odo) VALUES ('TEST-01', 'TEST-01', 'CAR', 1000)")
+            connection.execute("INSERT INTO spare_parts (part_code, part_name, unit, unit_price, quantity_in_stock, min_quantity) VALUES ('TEST-P1', 'Test filter', 'piece', 100, 5, 1)")
 
     def create_order(self, quantity=2):
         options = self.client.get("/api/maintenance-orders/options").get_json()
@@ -40,8 +51,8 @@ class MaintenanceOrderApiTests(unittest.TestCase):
         order = self.create_order().get_json()
         response = self.client.patch("/api/maintenance-orders/" + str(order["id"]) + "/status", json={"status": "IN_PROGRESS"})
         self.assertEqual(response.status_code, 200)
-        with get_connection() as db:
-            stock = db.execute("SELECT quantity_in_stock FROM spare_parts WHERE part_code='TEST-P1'").fetchone()[0]
+        with db.get_connection() as connection:
+            stock = connection.execute("SELECT quantity_in_stock FROM spare_parts WHERE part_code='TEST-P1'").fetchone()[0]
         self.assertEqual(stock, 3)
         completed = self.client.patch("/api/maintenance-orders/" + str(order["id"]) + "/status", json={"status": "COMPLETED"})
         self.assertEqual(completed.status_code, 200)
@@ -51,8 +62,8 @@ class MaintenanceOrderApiTests(unittest.TestCase):
         self.client.patch("/api/maintenance-orders/" + str(order["id"]) + "/status", json={"status": "IN_PROGRESS"})
         cancelled = self.client.patch("/api/maintenance-orders/" + str(order["id"]) + "/status", json={"status": "CANCELLED"})
         self.assertEqual(cancelled.status_code, 200)
-        with get_connection() as db:
-            stock = db.execute("SELECT quantity_in_stock FROM spare_parts WHERE part_code='TEST-P1'").fetchone()[0]
+        with db.get_connection() as connection:
+            stock = connection.execute("SELECT quantity_in_stock FROM spare_parts WHERE part_code='TEST-P1'").fetchone()[0]
         self.assertEqual(stock, 5)
 
     def test_rejects_insufficient_stock(self):
