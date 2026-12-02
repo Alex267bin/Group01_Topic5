@@ -94,7 +94,36 @@ class MissingMembersModulesTests(unittest.TestCase):
             "vehicle_type": "Car", "current_odo": -1
         })
         self.assertEqual(response.status_code, 400)
+        vehicle_id = self.create_vehicle()
+        fractional = self.client.post(f"/api/vehicles/{vehicle_id}/odo", json={"new_odo": 1200.5})
+        self.assertEqual(fractional.status_code, 400)
         self.assertEqual(self.client.get("/api/vehicles/999").status_code, 404)
+
+    def test_report_splits_labor_and_material_costs(self):
+        vehicle_id = self.create_vehicle()
+        with db.get_connection() as connection:
+            connection.execute("""
+                INSERT INTO maintenance_orders
+                (order_code, vehicle_id, title, status, total_cost, completed_at)
+                VALUES ('WO-REPORT', ?, 'Report service', 'COMPLETED', 250, '2026-01-15T10:00:00')
+            """, (vehicle_id,))
+            order_id = connection.execute(
+                "SELECT id FROM maintenance_orders WHERE order_code='WO-REPORT'"
+            ).fetchone()["id"]
+            connection.execute("""
+                INSERT INTO maintenance_items
+                (order_id, item_name, labor_cost, quantity, unit_price, line_total)
+                VALUES (?, 'Oil service', 50, 2, 100, 250)
+            """, (order_id,))
+        summary = self.client.get("/api/reports/summary?year=2026").get_json()
+        self.assertEqual(summary["completed_orders"], 1)
+        self.assertEqual(summary["total_cost"], 250)
+        by_vehicle = self.client.get("/api/reports/by-vehicle?year=2026").get_json()
+        self.assertEqual(by_vehicle[0]["labor_cost"], 50)
+        self.assertEqual(by_vehicle[0]["material_cost"], 200)
+        by_period = self.client.get("/api/reports/by-period?period=month&year=2026").get_json()
+        self.assertEqual(by_period[0]["period"], "2026-01")
+        self.assertEqual(by_period[0]["total_cost"], 250)
 
 
 if __name__ == "__main__":
