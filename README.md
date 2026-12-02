@@ -157,3 +157,55 @@ flask --app app run --debug
 ```
 
 Mở http://127.0.0.1:5000/maintenance-orders để thao tác phiếu bảo trì.
+
+
+## Module thay thế Issue #6 – Phương tiện và ODO
+
+- Trang: /vehicles
+- GET /api/vehicles và GET /api/vehicles/{id}: danh sách, chi tiết.
+- POST /api/vehicles: thêm phương tiện.
+- PUT /api/vehicles/{id}: chỉnh sửa thông tin, không thay đổi ODO.
+- POST /api/vehicles/{id}/odo: cập nhật ODO tăng dần và ghi lịch sử.
+- GET /api/vehicles/{id}/odo-history: lịch sử ODO.
+- POST /api/vehicles/{id}/schedules: khai báo chu kỳ bảo trì.
+- Tài liệu: docs/issue-6-vehicles-odo.md.
+
+## Module thay thế Issue #8 – Database và nghiệp vụ bảo trì
+
+- Schema chung: database/schema.sql.
+- Dữ liệu demo: database/seed.sql.
+- Tính trạng thái AVAILABLE / DUE_SOON / OVERDUE: services/maintenance.py.
+- Khi phiếu chuyển COMPLETED, hệ thống tính lại chi phí, cập nhật next_due_odo / next_due_date theo chu kỳ và trả xe về AVAILABLE.
+- Tài liệu ERD, kiến trúc và nghiệp vụ: docs/issue-8-database-maintenance-core.md.
+
+## Module thay thế Issue #10 – Báo cáo và kiểm thử
+
+- Trang báo cáo: /reports.
+- GET /api/reports/summary: tổng số phiếu, tổng chi phí, trung bình.
+- GET /api/reports/by-vehicle: chi phí công/vật tư/tổng theo xe.
+- GET /api/reports/by-period?period=month|year: thống kê theo tháng hoặc năm.
+- GET /api/reports/vehicle-history/{id}: lịch sử bảo dưỡng và sự cố.
+- Bộ test: tests/test_missing_members_modules.py.
+- Báo cáo Chương 4: docs/chapter-4-testing.md.
+
+## Chạy branch thay thế các phần còn thiếu
+
+```bash
+git fetch origin
+git checkout feature/missing-members-modules
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m database.db
+python -m database.seed
+python -m unittest discover -s tests -v
+flask --app app run --debug
+```
+
+Giao diện:
+- Tổng quan: http://127.0.0.1:5000/
+- Phương tiện: http://127.0.0.1:5000/vehicles
+- Phiếu bảo trì: http://127.0.0.1:5000/maintenance-orders
+- Báo cáo: http://127.0.0.1:5000/reports
+
+**Lưu ý:** Chương 4 đã có test case và cấu trúc ghi nhận kết quả, nhưng số Passed/Failed phải được điền sau khi chạy CI/local thực tế.
