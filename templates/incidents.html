@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý sự cố</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<body><header class="topbar"><div><p class="eyebrow">INCIDENT MANAGEMENT</p><h1>Báo cáo sự cố phương tiện</h1><p class="subtitle">Ghi nhận, theo dõi và liên kết phiếu bảo trì.</p></div><a class="nav-link" href="/">Tổng quan</a></header>
+<main class="container"><section class="panel"><h2>Tạo báo cáo sự cố</h2><form id="incident-form" class="form-grid">
+<label>ID phương tiện<input name="vehicle_id" type="number" min="1" required></label>
+<label>Tiêu đề<input name="title" maxlength="150" required></label>
+<label>Mức độ<select name="severity"><option>LOW</option><option selected>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select></label>
+<label class="full">Mô tả<textarea name="description" rows="3" required></textarea></label>
+<button type="submit">Gửi báo cáo</button></form><p id="incident-message" class="message" role="status"></p></section>
+<section class="panel"><div class="section-heading"><div><h2>Danh sách sự cố</h2><p>Trạng thái chỉ được chuyển theo thứ tự OPEN → PROCESSING → RESOLVED.</p></div><button id="reload-incidents" type="button">Làm mới</button></div>
+<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Phương tiện</th><th>Sự cố</th><th>Mức độ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="incident-rows"></tbody></table></div></section></main>
+<script src="{{ url_for('static', filename='js/incidents.js') }}"></script></body></html>
