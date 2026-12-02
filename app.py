@@ -4,11 +4,15 @@ from database.db import get_connection, init_db
 from routes.incidents import incidents_bp
 from routes.spare_parts import spare_parts_bp
 from routes.maintenance_orders import maintenance_orders_bp
+from routes.vehicles import vehicles_bp
+from routes.reports import reports_bp
 
 app = Flask(__name__)
 app.register_blueprint(incidents_bp)
 app.register_blueprint(spare_parts_bp)
 app.register_blueprint(maintenance_orders_bp)
+app.register_blueprint(vehicles_bp)
+app.register_blueprint(reports_bp)
 
 
 @app.get("/")
@@ -29,6 +33,16 @@ def spare_parts_page():
 @app.get("/maintenance-orders")
 def maintenance_orders_page():
     return render_template("maintenance_orders.html")
+
+
+@app.get("/vehicles")
+def vehicles_page():
+    return render_template("vehicles.html")
+
+
+@app.get("/reports")
+def reports_page():
+    return render_template("reports.html")
 
 
 @app.get("/api/health")
