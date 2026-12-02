@@ -113,3 +113,47 @@ python -m unittest discover -s tests -v
 
 ### Tài liệu mô hình
 Sơ đồ Use Case, Activity và Sequence: `docs/vehicle-maintenance/part-2-diagrams.md`.
+
+
+## Module Issue #9 – Phiếu bảo trì, giao diện và mã nguồn
+
+### Giao diện
+- Tổng quan: /
+- Báo cáo sự cố: /incidents
+- Danh mục vật tư: /spare-parts
+- Phiếu bảo trì và cảnh báo: /maintenance-orders
+
+### API phiếu bảo trì
+- GET /api/maintenance-orders: danh sách phiếu, kèm hạng mục và vật tư.
+- GET /api/maintenance-orders/options: danh sách phương tiện và vật tư đang hoạt động cho biểu mẫu.
+- POST /api/maintenance-orders: tạo phiếu PENDING, nhận danh sách hạng mục.
+- PATCH /api/maintenance-orders/{id}/status: duyệt/bắt đầu, hoàn thành hoặc hủy phiếu.
+- GET /api/maintenance-alerts: trả về phương tiện sắp đến hạn hoặc quá hạn theo ODO/ngày.
+
+### Quy tắc nghiệp vụ
+- PENDING → IN_PROGRESS → COMPLETED.
+- PENDING hoặc IN_PROGRESS có thể chuyển sang CANCELLED.
+- Khi duyệt, hệ thống kiểm tra tồn kho và trừ số lượng vật tư trong giao dịch SQLite.
+- Nếu hủy phiếu đang thực hiện, số lượng vật tư đã xuất được hoàn lại.
+- Đơn giá vật tư được lấy từ cơ sở dữ liệu; tổng chi phí được tính từ chi phí công và vật tư.
+
+### Chạy kiểm thử
+```bash
+python -m unittest discover -s tests -v
+```
+
+Tài liệu thuyết minh giao diện và mã nguồn: docs/vehicle-maintenance/part-3-3-3-4.md.
+
+### Chạy đúng branch Issue #9
+```bash
+git fetch origin
+git checkout feature/phuc-maintenance-flask
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m database.db
+python -m database.seed
+flask --app app run --debug
+```
+
+Mở http://127.0.0.1:5000/maintenance-orders để thao tác phiếu bảo trì.
