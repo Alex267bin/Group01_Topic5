@@ -69,6 +69,7 @@ def update_incident_status(incident_id):
     data = request.get_json(silent=True) or {}
     target = str(data.get("status", "")).upper()
     with get_connection() as db:
+        db.execute("BEGIN IMMEDIATE")
         incident = db.execute(
             "SELECT id, status FROM incident_reports WHERE id = ?", (incident_id,)
         ).fetchone()
@@ -93,6 +94,7 @@ def create_order_from_incident(incident_id):
     if not title:
         return error("Cần nhập tiêu đề phiếu bảo trì.")
     with get_connection() as db:
+        db.execute("BEGIN IMMEDIATE")
         incident = db.execute(
             "SELECT id, vehicle_id, status FROM incident_reports WHERE id = ?", (incident_id,)
         ).fetchone()
