@@ -1,110 +1,95 @@
-# Sequence Diagram - Order Processing
+# Sequence Diagram – Quy trình phiếu bảo trì
 
-## 1. Overview
+## 1. Mục tiêu
 
-This sequence diagram describes the order processing flow in the Flash Sale E-commerce system.
+Biểu đồ mô tả các tương tác giữa người dùng, giao diện, Flask API và SQLite trong quy trình tạo, duyệt, thực hiện, hoàn thành hoặc hủy phiếu bảo trì.
 
-It includes:
-- Successful order and payment.
-- Payment failure.
-- Payment timeout after 15 minutes.
-- Stock unavailable.
+## 2. Thành phần tham gia
 
-## 2. Participants
-
-| Participant | Description |
+| Thành phần | Trách nhiệm |
 |---|---|
-| Customer | Places an order |
-| OrderUI | User interface |
-| OrderController | Handles order processing |
-| InventoryService | Checks and manages stock |
-| PaymentService | Processes payment |
-| TimerService | Manages payment timeout |
+| Điều phối viên | Tạo, duyệt và theo dõi phiếu bảo trì |
+| MaintenanceOrderUI | Gửi yêu cầu và hiển thị kết quả |
+| MaintenanceOrderAPI | Kiểm tra dữ liệu, điều phối nghiệp vụ phiếu |
+| InventoryService | Kiểm tra tồn kho, xuất kho và hoàn kho |
+| MaintenanceScheduleService | Xác định lịch bảo trì tiếp theo |
+| SQLite | Lưu phiếu, hạng mục, vật tư và lịch bảo trì |
 
-## 3. Sequence Diagram
+## 3. Luồng tạo và duyệt phiếu
 
 ```mermaid
 sequenceDiagram
     autonumber
+    actor Coordinator as Điều phối viên
+    participant UI as MaintenanceOrderUI
+    participant API as Flask API
+    participant DB as SQLite
+    participant INV as InventoryService
 
-    actor Customer
-    participant UI as OrderUI
-    participant C as OrderController
-    participant I as InventoryService
-    participant P as PaymentService
-    participant T as TimerService
+    Coordinator->>UI: Nhập phương tiện, nội dung, hạng mục
+    UI->>API: POST /api/maintenance-orders
+    API->>DB: Kiểm tra phương tiện và vật tư
+    DB-->>API: Dữ liệu hợp lệ
+    API->>DB: Tạo phiếu PENDING và lưu hạng mục
+    DB-->>API: order_id, order_code
+    API-->>UI: 201 Created
+    UI-->>Coordinator: Hiển thị phiếu chờ duyệt
 
-    Customer->>UI: Place order
-    UI->>C: createOrder(itemId, qty)
-    C->>I: checkStock(itemId, qty)
-
-    alt Stock available
-        I-->>C: stockAvailable
-        C->>I: reserveStock(itemId, qty)
-        I-->>C: stockReserved
-
-        C->>T: startTimer(orderId, 15 minutes)
-        C-->>UI: orderCreated(orderId, Pending)
-        UI-->>Customer: Display order confirmation
-
-        C->>P: processPayment(orderId, amount)
-
-        alt Payment successful
-            P-->>C: paymentSucceeded
-            C->>T: cancelTimer(orderId)
-            C->>I: confirmStockDeduction(itemId, qty)
-            I-->>C: stockDeducted
-            C->>C: updateOrderStatus(Paid)
-            C-->>UI: paymentConfirmed
-            UI-->>Customer: Display payment success
-
-        else Payment failed
-            P-->>C: paymentFailed
-            C->>I: releaseStock(itemId, qty)
-            I-->>C: stockReleased
-            C->>C: updateOrderStatus(Cancelled)
-            C-->>UI: orderCancelled
-            UI-->>Customer: Display payment failure
-
-        else Payment timeout
-            T-->>C: timeoutExpired(orderId)
-            C->>I: releaseStock(itemId, qty)
-            I-->>C: stockReleased
-            C->>C: updateOrderStatus(Cancelled)
-            C-->>UI: orderCancelled
-            UI-->>Customer: Display payment timeout
-        end
-
-    else Stock unavailable
-        I-->>C: stockUnavailable
-        C-->>UI: orderRejected
-        UI-->>Customer: Display out of stock message
+    Coordinator->>UI: Duyệt / bắt đầu
+    UI->>API: PATCH /api/maintenance-orders/{id}/status
+    API->>DB: BEGIN IMMEDIATE
+    API->>INV: Kiểm tra tồn kho tất cả vật tư
+    INV->>DB: Đọc số lượng tồn
+    DB-->>INV: Số lượng hiện có
+    alt Tồn kho đủ
+        INV->>DB: Trừ số lượng vật tư
+        API->>DB: Cập nhật trạng thái IN_PROGRESS
+        API->>DB: COMMIT
+        API-->>UI: 200 OK – IN_PROGRESS
+        UI-->>Coordinator: Hiển thị đang thực hiện
+    else Thiếu vật tư
+        API->>DB: ROLLBACK
+        API-->>UI: 409 Conflict
+        UI-->>Coordinator: Thông báo không đủ tồn kho
     end
 ```
 
-## 4. Main Scenarios
+## 4. Luồng hoàn thành hoặc hủy phiếu
 
-### Scenario 1: Successful Payment
-1. Customer places an order.
-2. System checks and reserves available stock.
-3. Timer starts for 15 minutes.
-4. Payment is successful.
-5. System confirms stock deduction.
-6. Order status changes to Paid.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Coordinator as Điều phối viên
+    participant UI as MaintenanceOrderUI
+    participant API as Flask API
+    participant DB as SQLite
+    participant INV as InventoryService
 
-### Scenario 2: Payment Failure
-1. Payment service returns paymentFailed.
-2. System releases reserved stock.
-3. Order status changes to Cancelled.
-4. Customer receives a failure notification.
+    alt Hoàn thành
+        Coordinator->>UI: Xác nhận hoàn thành
+        UI->>API: PATCH status=COMPLETED
+        API->>DB: Kiểm tra phiếu đang IN_PROGRESS
+        API->>DB: Ghi nhận completed_at và COMPLETED
+        API-->>UI: Trả kết quả hoàn tất
+    else Hủy phiếu đang thực hiện
+        Coordinator->>UI: Hủy phiếu
+        UI->>API: PATCH status=CANCELLED
+        API->>DB: Kiểm tra phiếu đang IN_PROGRESS
+        API->>INV: Hoàn trả vật tư đã xuất
+        INV->>DB: Cộng lại số lượng tồn
+        API->>DB: Cập nhật trạng thái CANCELLED
+        API-->>UI: Trả kết quả hủy
+    end
+```
 
-### Scenario 3: Payment Timeout
-1. Customer does not complete payment within 15 minutes.
-2. Timer service sends timeoutExpired.
-3. System releases reserved stock.
-4. Order status changes to Cancelled.
-5. Customer receives a timeout notification.
+## 5. Luồng ngoại lệ
 
-## 5. Conclusion
+- Phương tiện không tồn tại: API trả về 404 Not Found.
+- Dữ liệu phiếu không hợp lệ: API trả về 400 Bad Request.
+- Vật tư không tồn tại hoặc đã ngừng sử dụng: API từ chối tạo phiếu.
+- Không đủ tồn kho khi duyệt: API trả về 409 Conflict, không trừ một phần vật tư.
+- Chuyển trạng thái không đúng thứ tự: API từ chối và giữ nguyên trạng thái hiện tại.
 
-The sequence diagram demonstrates how the system processes orders, handles payment results, and releases reserved stock when payment fails or times out.
+## 6. Lưu ý về phạm vi triển khai
+
+Các API phiếu bảo trì hiện thực hóa việc tạo phiếu, kiểm tra/xuất/hoàn vật tư và chuyển trạng thái. Việc tự động cập nhật next_due_odo / next_due_date khi hoàn thành cần được tích hợp với module lịch bảo trì và ODO của hệ thống trước khi nghiệm thu end-to-end.

@@ -5,3 +5,12 @@ __pycache__/
 instance/
 .pytest_cache/
 .DS_Store
+
+# Build artifacts (Java/Maven/Gradle)
+target/
+build/
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3

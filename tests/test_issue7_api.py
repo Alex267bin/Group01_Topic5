@@ -10,6 +10,7 @@ class Issue7ApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp_dir = tempfile.TemporaryDirectory()
+        cls.original_database_path = db.DATABASE_PATH
         db.DATABASE_PATH = Path(cls.temp_dir.name) / "test.db"
         db.init_db()
         with db.get_connection() as connection:
@@ -23,6 +24,7 @@ class Issue7ApiTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        db.DATABASE_PATH = cls.original_database_path
         cls.temp_dir.cleanup()
 
     def test_incident_status_must_follow_order(self):

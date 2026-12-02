@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Danh mục vật tư</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
-<body><header class="topbar"><div><p class="eyebrow">SPARE PARTS CATALOG</p><h1>Danh mục vật tư, phụ tùng</h1><p class="subtitle">Quản lý mã vật tư, đơn vị tính, đơn giá và tồn kho.</p></div><a class="nav-link" href="/">Tổng quan</a></header>
+<body><header class="topbar"><div><p class="eyebrow">SPARE PARTS CATALOG</p><h1>Danh mục vật tư, phụ tùng</h1><p class="subtitle">Quản lý mã vật tư, đơn vị tính, đơn giá và tồn kho.</p></div><nav class="top-navigation"><a href="/">Tổng quan</a><a href="/incidents">Sự cố</a><a href="/spare-parts">Vật tư</a><a href="/maintenance-orders">Phiếu bảo trì</a></nav></header>
 <main class="container"><section class="panel"><h2>Thêm vật tư</h2><form id="part-form" class="form-grid">
 <label>Mã vật tư<input name="part_code" required maxlength="40"></label><label>Tên vật tư<input name="part_name" required maxlength="150"></label>
 <label>Đơn vị tính<input name="unit" value="piece" required></label><label>Đơn giá (VNĐ)<input name="unit_price" type="number" min="0" step="0.01" value="0" required></label>

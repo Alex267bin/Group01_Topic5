@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Phiếu bảo trì | Fleet Management</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<body><header class="topbar"><div><p class="eyebrow">FLEET MANAGEMENT SYSTEM</p><h1>Quản lý phiếu bảo trì</h1><p class="subtitle">Tạo phiếu, duyệt thực hiện và theo dõi tiến độ bảo trì.</p></div>
+<nav class="top-navigation"><a href="/">Tổng quan</a><a href="/incidents">Sự cố</a><a href="/spare-parts">Vật tư</a><a href="/maintenance-orders">Phiếu bảo trì</a></nav></header>
+<main class="container">
+<section class="section-heading"><div><h2>Phiếu bảo trì</h2><p>Chờ duyệt → Đang thực hiện → Hoàn thành; có thể hủy trước khi hoàn tất.</p></div><button id="reload-orders" type="button">Làm mới</button></section>
+<section class="panel"><h2>Tạo phiếu bảo trì mới</h2><form id="order-form" class="form-grid">
+<label>Phương tiện<select id="vehicle-id" required><option value="">Đang tải...</option></select></label>
+<label>Tên phiếu<input id="order-title" required maxlength="150" placeholder="Ví dụ: Bảo dưỡng định kỳ"></label>
+<label class="full">Mô tả<textarea id="order-description" rows="2" placeholder="Mô tả nội dung cần thực hiện"></textarea></label>
+<div class="full"><div class="section-heading"><h3>Hạng mục và vật tư sử dụng</h3><button class="secondary" id="add-item" type="button">+ Thêm hạng mục</button></div><div id="item-list"></div></div>
+<div class="full"><button type="submit">Tạo phiếu (chờ duyệt)</button><p id="form-message" class="message" role="status"></p></div></form></section>
+<section class="panel"><div class="section-heading"><div><h2>Cảnh báo lịch bảo trì</h2><p>Dựa trên ODO hiện tại, ODO đến hạn, ngày đến hạn và ngưỡng cảnh báo.</p></div></div>
+<div class="table-wrap"><table><thead><tr><th>Phương tiện</th><th>Lịch bảo trì</th><th>ODO hiện tại</th><th>ODO đến hạn</th><th>Ngày đến hạn</th><th>Cảnh báo</th></tr></thead><tbody id="alerts-body"><tr><td colspan="6">Đang tải...</td></tr></tbody></table></div></section>
+<section class="panel"><div class="section-heading"><div><h2>Danh sách phiếu</h2><p>Chi phí được tính từ công lao động và vật tư.</p></div><select id="status-filter" aria-label="Lọc trạng thái"><option value="">Tất cả trạng thái</option><option>PENDING</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>CANCELLED</option></select></div>
+<div class="table-wrap"><table><thead><tr><th>Mã phiếu</th><th>Phương tiện</th><th>Nội dung</th><th>Hạng mục / vật tư</th><th>Chi phí</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="orders-body"><tr><td colspan="7">Đang tải...</td></tr></tbody></table></div></section>
+</main><script src="{{ url_for('static', filename='js/maintenance_orders.js') }}"></script></body></html>

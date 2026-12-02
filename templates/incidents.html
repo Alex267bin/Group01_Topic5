@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản lý sự cố</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
-<body><header class="topbar"><div><p class="eyebrow">INCIDENT MANAGEMENT</p><h1>Báo cáo sự cố phương tiện</h1><p class="subtitle">Ghi nhận, theo dõi và liên kết phiếu bảo trì.</p></div><a class="nav-link" href="/">Tổng quan</a></header>
+<body><header class="topbar"><div><p class="eyebrow">INCIDENT MANAGEMENT</p><h1>Báo cáo sự cố phương tiện</h1><p class="subtitle">Ghi nhận, theo dõi và liên kết phiếu bảo trì.</p></div><nav class="top-navigation"><a href="/">Tổng quan</a><a href="/incidents">Sự cố</a><a href="/spare-parts">Vật tư</a><a href="/maintenance-orders">Phiếu bảo trì</a></nav></header>
 <main class="container"><section class="panel"><h2>Tạo báo cáo sự cố</h2><form id="incident-form" class="form-grid">
 <label>ID phương tiện<input name="vehicle_id" type="number" min="1" required></label>
 <label>Tiêu đề<input name="title" maxlength="150" required></label>

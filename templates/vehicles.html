@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý phương tiện</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<body><header class="topbar"><div><p class="eyebrow">VEHICLE MANAGEMENT</p><h1>Quản lý phương tiện</h1><p class="subtitle">Danh sách xe, thông tin phương tiện và cập nhật ODO.</p></div>
+<nav class="top-navigation"><a href="/">Tổng quan</a><a href="/maintenance-orders">Phiếu bảo trì</a><a href="/incidents">Sự cố</a><a href="/spare-parts">Vật tư</a><a href="/reports">Báo cáo</a></nav></header>
+<main class="container"><section class="section-heading"><div><h2>Danh sách phương tiện</h2><p>Thêm, chỉnh sửa, lọc trạng thái và cập nhật số ODO.</p></div>
+<select id="status-filter"><option value="">Tất cả trạng thái</option><option value="AVAILABLE">Đang hoạt động</option><option value="MAINTENANCE">Đang bảo trì</option><option value="INACTIVE">Ngừng hoạt động</option></select></section>
+<section class="panel"><h2>Thêm phương tiện</h2><form id="vehicle-form" class="form-grid">
+<label>Mã phương tiện<input name="vehicle_code" required></label><label>Biển số<input name="license_plate" required></label><label>Loại phương tiện<input name="vehicle_type" required></label>
+<label>Hãng xe<input name="brand"></label><label>Dòng xe<input name="model"></label><label>Năm sản xuất<input name="manufacture_year" type="number" min="1900" max="2100"></label>
+<label>ODO hiện tại<input name="current_odo" type="number" min="0" value="0" required></label><label>Trạng thái<select name="vehicle_status"><option value="AVAILABLE">Đang hoạt động</option><option value="MAINTENANCE">Đang bảo trì</option><option value="INACTIVE">Ngừng hoạt động</option></select></label>
+<label class="wide">Ghi chú<input name="notes"></label><button type="submit">Thêm phương tiện</button></form></section>
+<p id="vehicle-message" role="status"></p><section class="panel"><div class="table-wrap"><table><thead><tr><th>Mã xe</th><th>Biển số</th><th>Loại xe</th><th>ODO</th><th>Trạng thái xe</th><th>Hạn bảo trì</th><th>Thao tác</th></tr></thead><tbody id="vehicle-rows"></tbody></table></div></section>
+<section class="panel"><h2>Cập nhật ODO</h2><form id="odo-form" class="form-grid"><label>Phương tiện<select id="odo-vehicle" required></select></label><label>ODO mới<input id="new-odo" type="number" min="0" required></label><label class="wide">Ghi chú<input id="odo-note"></label><button type="submit">Lưu ODO</button></form></section></main>
+<script src="{{ url_for('static', filename='js/vehicles.js') }}"></script></body></html>

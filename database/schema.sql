@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS maintenance_orders (
     next_due_date TEXT,
     created_by INTEGER,
     FOREIGN KEY (vehicle_id) REFERENCES vehicles(id),
+    FOREIGN KEY (incident_id) REFERENCES incident_reports(id) ON DELETE SET NULL,
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
@@ -123,3 +124,7 @@ CREATE INDEX IF NOT EXISTS idx_vehicles_status ON vehicles(vehicle_status, maint
 CREATE INDEX IF NOT EXISTS idx_odo_history_vehicle ON odo_history(vehicle_id, recorded_at);
 CREATE INDEX IF NOT EXISTS idx_orders_vehicle ON maintenance_orders(vehicle_id, status);
 CREATE INDEX IF NOT EXISTS idx_incidents_vehicle ON incident_reports(vehicle_id, status);
+
+-- Mỗi sự cố chỉ được liên kết tối đa với một phiếu bảo trì.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_maintenance_orders_incident_unique
+    ON maintenance_orders(incident_id) WHERE incident_id IS NOT NULL;

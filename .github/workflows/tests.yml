@@ -2,9 +2,9 @@ name: Python tests
 
 on:
   push:
-    branches: [main, feature/vehicle-maintenance-foundation]
+    branches: [main, feature/vehicle-maintenance-foundation, feature/phuc-maintenance-flask, feature/missing-members-modules]
   pull_request:
-    branches: [main]
+    branches: [main, feature/vehicle-maintenance-foundation]
 
 jobs:
   test:
