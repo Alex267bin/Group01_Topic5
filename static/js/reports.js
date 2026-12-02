@@ -1,5 +1,6 @@
 const money = value => Number(value || 0).toLocaleString("vi-VN") + " đ";
 const reportMessage = document.getElementById("report-message");
+const yearSelect = document.getElementById("year-filter");
 
 async function json(url) {
   const response = await fetch(url);
@@ -10,7 +11,7 @@ async function json(url) {
 
 async function loadReports() {
   try {
-    const year = document.getElementById("year-filter").value;
+    const year = yearSelect.value;
     const summary = await json("/api/reports/summary" + (year ? "?year=" + year : ""));
     document.getElementById("completed-orders").textContent = summary.completed_orders;
     document.getElementById("total-cost").textContent = money(summary.total_cost);
@@ -21,7 +22,7 @@ async function loadReports() {
     document.getElementById("vehicle-report").innerHTML = vehicles.map(v =>
       `<tr><td>${v.vehicle_code}</td><td>${v.license_plate}</td><td>${v.completed_orders}</td><td>${money(v.labor_cost)}</td><td>${money(v.material_cost)}</td><td>${money(v.total_cost)}</td><td><button data-history="${v.vehicle_id}">Xem</button></td></tr>`
     ).join("");
-    const periods = await json("/api/reports/by-period?period=month");
+    const periods = await json("/api/reports/by-period?period=month" + (year ? "&year=" + year : ""));
     document.getElementById("period-report").innerHTML = periods.map(p =>
       `<tr><td>${p.period}</td><td>${p.completed_orders}</td><td>${money(p.labor_cost)}</td><td>${money(p.material_cost)}</td><td>${money(p.total_cost)}</td></tr>`
     ).join("");
@@ -40,7 +41,6 @@ async function loadHistory(id) {
 }
 
 async function initReports() {
-  const yearSelect = document.getElementById("year-filter");
   const currentYear = new Date().getFullYear();
   yearSelect.innerHTML = '<option value="">Tất cả năm</option>' + Array.from({length: 6}, (_, i) => `<option value="${currentYear-i}">${currentYear-i}</option>`).join("");
   const vehicles = await json("/api/vehicles");
