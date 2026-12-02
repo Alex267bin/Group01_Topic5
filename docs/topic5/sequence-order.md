@@ -64,15 +64,12 @@ sequenceDiagram
     participant API as Flask API
     participant DB as SQLite
     participant INV as InventoryService
-    participant SCH as MaintenanceScheduleService
 
     alt Hoàn thành
         Coordinator->>UI: Xác nhận hoàn thành
         UI->>API: PATCH status=COMPLETED
         API->>DB: Kiểm tra phiếu đang IN_PROGRESS
         API->>DB: Ghi nhận completed_at và COMPLETED
-        API->>SCH: Yêu cầu cập nhật lịch bảo trì kế tiếp
-        SCH->>DB: Cập nhật next_due_odo / next_due_date
         API-->>UI: Trả kết quả hoàn tất
     else Hủy phiếu đang thực hiện
         Coordinator->>UI: Hủy phiếu
