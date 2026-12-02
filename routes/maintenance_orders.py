@@ -1,0 +1,182 @@
+from datetime import datetime
+from flask import Blueprint, jsonify, request
+
+from database.db import get_connection
+
+maintenance_orders_bp = Blueprint("maintenance_orders", __name__, url_prefix="/api/maintenance-orders")
+VALID_STATUSES = {"PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"}
+
+
+def error(message, status=400):
+    return jsonify({"error": message}), status
+
+
+def order_payload(row):
+    item = dict(row)
+    return item
+
+
+@maintenance_orders_bp.get("")
+def list_orders():
+    status = request.args.get("status")
+    query = """
+        SELECT mo.*, v.vehicle_code, v.license_plate,
+               u.full_name AS creator_name
+        FROM maintenance_orders mo
+        JOIN vehicles v ON v.id = mo.vehicle_id
+        LEFT JOIN users u ON u.id = mo.created_by
+    """
+    params = []
+    if status:
+        if status not in VALID_STATUSES:
+            return error("Trạng thái phiếu bảo trì không hợp lệ.")
+        query += " WHERE mo.status = ?"
+        params.append(status)
+    query += " ORDER BY mo.opened_at DESC, mo.id DESC"
+    with get_connection() as db:
+        orders = [order_payload(row) for row in db.execute(query, params).fetchall()]
+        for order in orders:
+            rows = db.execute("""
+                SELECT mi.*, sp.part_code, sp.part_name
+                FROM maintenance_items mi
+                LEFT JOIN spare_parts sp ON sp.id = mi.part_id
+                WHERE mi.order_id = ? ORDER BY mi.id
+            """, (order["id"],)).fetchall()
+            order["items"] = [dict(row) for row in rows]
+    return jsonify(orders)
+
+
+@maintenance_orders_bp.get("/options")
+def order_options():
+    with get_connection() as db:
+        vehicles = [dict(row) for row in db.execute(
+            "SELECT id, vehicle_code, license_plate FROM vehicles ORDER BY vehicle_code"
+        ).fetchall()]
+        parts = [dict(row) for row in db.execute(
+            "SELECT id, part_code, part_name, unit, unit_price, quantity_in_stock FROM spare_parts WHERE is_active = 1 ORDER BY part_name"
+        ).fetchall()]
+    return jsonify({"vehicles": vehicles, "spare_parts": parts})
+
+
+@maintenance_orders_bp.post("")
+def create_order():
+    data = request.get_json(silent=True) or {}
+    vehicle_id = data.get("vehicle_id")
+    title = str(data.get("title", "")).strip()
+    description = str(data.get("description", "")).strip()
+    raw_items = data.get("items", [])
+    if not vehicle_id or not title:
+        return error("Cần chọn phương tiện và nhập tiêu đề phiếu.")
+    if not isinstance(raw_items, list):
+        return error("Danh sách hạng mục không hợp lệ.")
+
+    normalized = []
+    for raw in raw_items:
+        try:
+            labor = float(raw.get("labor_cost", 0))
+            quantity = int(raw.get("quantity", 0))
+            part_id = int(raw["part_id"]) if raw.get("part_id") not in (None, "") else None
+        except (TypeError, ValueError, KeyError):
+            return error("Chi phí, số lượng hoặc vật tư không hợp lệ.")
+        item_name = str(raw.get("item_name", "")).strip()
+        if not item_name or labor < 0 or quantity < 0:
+            return error("Mỗi hạng mục cần tên hợp lệ; chi phí và số lượng không được âm.")
+        if part_id is None and quantity:
+            return error("Phải chọn vật tư nếu nhập số lượng sử dụng.")
+        normalized.append({"item_name": item_name, "labor_cost": labor, "quantity": quantity, "part_id": part_id})
+
+    with get_connection() as db:
+        vehicle = db.execute("SELECT id FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()
+        if not vehicle:
+            return error("Không tìm thấy phương tiện.")
+        code = f"WO-{datetime.now():%Y%m%d%H%M%S%f}"
+        cursor = db.execute("""
+            INSERT INTO maintenance_orders (order_code, vehicle_id, title, description, status)
+            VALUES (?, ?, ?, ?, 'PENDING')
+        """, (code, vehicle_id, title, description))
+        order_id = cursor.lastrowid
+        total = 0.0
+        for item in normalized:
+            unit_price = 0.0
+            if item["part_id"] is not None:
+                part = db.execute(
+                    "SELECT unit_price, is_active FROM spare_parts WHERE id = ?",
+                    (item["part_id"],)
+                ).fetchone()
+                if not part or not part["is_active"]:
+                    return error("Vật tư không tồn tại hoặc đã ngừng sử dụng.")
+                unit_price = float(part["unit_price"])
+            line_total = item["labor_cost"] + item["quantity"] * unit_price
+            total += line_total
+            db.execute("""
+                INSERT INTO maintenance_items
+                (order_id, item_name, labor_cost, part_id, quantity, unit_price, line_total)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (order_id, item["item_name"], item["labor_cost"], item["part_id"],
+                  item["quantity"], unit_price, line_total))
+        db.execute("UPDATE maintenance_orders SET total_cost = ? WHERE id = ?", (total, order_id))
+    return jsonify({"id": order_id, "order_code": code, "status": "PENDING",
+                    "total_cost": total, "message": "Đã tạo phiếu bảo trì ở trạng thái chờ duyệt."}), 201
+
+
+@maintenance_orders_bp.patch("/<int:order_id>/status")
+def update_order_status(order_id):
+    data = request.get_json(silent=True) or {}
+    target = str(data.get("status", "")).upper()
+    if target not in VALID_STATUSES:
+        return error("Trạng thái đích không hợp lệ.")
+
+    with get_connection() as db:
+        order = db.execute(
+            "SELECT id, status FROM maintenance_orders WHERE id = ?", (order_id,)
+        ).fetchone()
+        if not order:
+            return error("Không tìm thấy phiếu bảo trì.", 404)
+        current = order["status"]
+        allowed = {
+            "PENDING": {"IN_PROGRESS", "CANCELLED"},
+            "IN_PROGRESS": {"COMPLETED", "CANCELLED"},
+            "COMPLETED": set(),
+            "CANCELLED": set(),
+        }
+        if target not in allowed[current]:
+            return error(f"Không thể chuyển phiếu từ {current} sang {target}.")
+
+        items = db.execute(
+            "SELECT part_id, quantity FROM maintenance_items WHERE order_id = ? AND part_id IS NOT NULL",
+            (order_id,)
+        ).fetchall()
+
+        if target == "IN_PROGRESS":
+            for item in items:
+                stock = db.execute(
+                    "SELECT quantity_in_stock, part_name FROM spare_parts WHERE id = ? AND is_active = 1",
+                    (item["part_id"],)
+                ).fetchone()
+                if not stock:
+                    return error("Một vật tư trong phiếu không còn khả dụng.")
+                if stock["quantity_in_stock"] < item["quantity"]:
+                    return error(f"Không đủ tồn kho vật tư: {stock['part_name']}.", 409)
+            for item in items:
+                db.execute(
+                    "UPDATE spare_parts SET quantity_in_stock = quantity_in_stock - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (item["quantity"], item["part_id"])
+                )
+
+        if target == "CANCELLED" and current == "IN_PROGRESS":
+            for item in items:
+                db.execute(
+                    "UPDATE spare_parts SET quantity_in_stock = quantity_in_stock + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (item["quantity"], item["part_id"])
+                )
+
+        started_at = datetime.now().isoformat(timespec="seconds") if target == "IN_PROGRESS" else None
+        completed_at = datetime.now().isoformat(timespec="seconds") if target == "COMPLETED" else None
+        db.execute("""
+            UPDATE maintenance_orders
+            SET status = ?,
+                started_at = COALESCE(?, started_at),
+                completed_at = COALESCE(?, completed_at)
+            WHERE id = ?
+        """, (target, started_at, completed_at, order_id))
+    return jsonify({"id": order_id, "status": target, "message": "Đã cập nhật trạng thái phiếu bảo trì."})
