@@ -71,6 +71,35 @@ class MaintenanceOrderApiTests(unittest.TestCase):
         response = self.client.patch("/api/maintenance-orders/" + str(order["id"]) + "/status", json={"status": "IN_PROGRESS"})
         self.assertEqual(response.status_code, 409)
 
+    def test_rejects_empty_items(self):
+        response = self.client.post("/api/maintenance-orders", json={
+            "vehicle_id": 1, "title": "Empty order", "items": []
+        })
+        self.assertEqual(response.status_code, 400)
+
+    def test_rejects_fractional_material_quantity(self):
+        options = self.client.get("/api/maintenance-orders/options").get_json()
+        response = self.client.post("/api/maintenance-orders", json={
+            "vehicle_id": options["vehicles"][0]["id"],
+            "title": "Invalid quantity",
+            "items": [{"item_name": "Filter", "part_id": options["spare_parts"][0]["id"],
+                       "quantity": 1.5, "labor_cost": 50}]
+        })
+        self.assertEqual(response.status_code, 400)
+
+    def test_rejects_non_finite_labor_cost(self):
+        options = self.client.get("/api/maintenance-orders/options").get_json()
+        response = self.client.post("/api/maintenance-orders", json={
+            "vehicle_id": options["vehicles"][0]["id"],
+            "title": "Invalid cost",
+            "items": [{"item_name": "Inspection", "quantity": 0, "labor_cost": "NaN"}]
+        })
+        self.assertEqual(response.status_code, 400)
+
+    def test_maintenance_order_page_and_alert_api_are_registered(self):
+        self.assertEqual(self.client.get("/maintenance-orders").status_code, 200)
+        self.assertEqual(self.client.get("/api/maintenance-alerts").status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()
