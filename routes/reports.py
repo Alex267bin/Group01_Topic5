@@ -80,18 +80,29 @@ def by_period():
     if period not in {"month", "year"}:
         return jsonify({"error": "period chỉ nhận month hoặc year."}), 400
     group_format = "%Y-%m" if period == "month" else "%Y"
+    year = request.args.get("year")
+    try:
+        year_value = int(year) if year else None
+        if year_value is not None and not 2000 <= year_value <= 2100:
+            raise ValueError()
+    except ValueError:
+        return jsonify({"error": "Năm thống kê không hợp lệ."}), 400
+    year_condition = " AND strftime('%Y', mo.completed_at) = ?" if year_value else ""
+    params = [group_format, group_format]
+    if year_value:
+        params.append(str(year_value))
     with get_connection() as db:
-        rows = db.execute("""
+        rows = db.execute(f"""
             SELECT strftime(?, mo.completed_at) AS period,
                    COUNT(DISTINCT mo.id) AS completed_orders,
                    COALESCE(SUM(mo.total_cost), 0) AS total_cost,
                    COALESCE(SUM((SELECT SUM(mi.labor_cost) FROM maintenance_items mi WHERE mi.order_id = mo.id)), 0) AS labor_cost,
                    COALESCE(SUM((SELECT SUM(mi.quantity * mi.unit_price) FROM maintenance_items mi WHERE mi.order_id = mo.id)), 0) AS material_cost
             FROM maintenance_orders mo
-            WHERE mo.status = 'COMPLETED' AND mo.completed_at IS NOT NULL
+            WHERE mo.status = 'COMPLETED' AND mo.completed_at IS NOT NULL {year_condition}
             GROUP BY strftime(?, mo.completed_at)
             ORDER BY period
-        """, (group_format, group_format)).fetchall()
+        """, (params[0], *params[2:], params[1])).fetchall()
     return jsonify([dict(row) for row in rows])
 
 
