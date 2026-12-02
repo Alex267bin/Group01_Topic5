@@ -1,3 +1,4 @@
+import math
 from datetime import datetime
 from flask import Blueprint, jsonify, request
 
@@ -9,6 +10,24 @@ VALID_STATUSES = {"PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"}
 
 def error(message, status=400):
     return jsonify({"error": message}), status
+
+
+def parse_non_negative_number(value, field_name):
+    if isinstance(value, bool):
+        raise ValueError(field_name + " phải là số hợp lệ.")
+    number = float(value)
+    if not math.isfinite(number) or number < 0:
+        raise ValueError(field_name + " phải là số hữu hạn và không âm.")
+    return number
+
+
+def parse_non_negative_integer(value, field_name):
+    if isinstance(value, bool):
+        raise ValueError(field_name + " phải là số nguyên không âm.")
+    number = float(value)
+    if not math.isfinite(number) or number < 0 or not number.is_integer():
+        raise ValueError(field_name + " phải là số nguyên không âm.")
+    return int(number)
 
 
 @maintenance_orders_bp.get("")
@@ -54,28 +73,41 @@ def order_options():
 
 @maintenance_orders_bp.post("")
 def create_order():
-    data = request.get_json(silent=True) or {}
-    vehicle_id = data.get("vehicle_id")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error("Dữ liệu gửi lên phải là JSON object.")
+    try:
+        vehicle_id = parse_non_negative_integer(data.get("vehicle_id"), "Mã phương tiện")
+        if vehicle_id == 0:
+            return error("Cần chọn phương tiện hợp lệ.")
+    except (TypeError, ValueError):
+        return error("Cần chọn phương tiện hợp lệ.")
+
     title = str(data.get("title", "")).strip()
     description = str(data.get("description", "")).strip()
-    raw_items = data.get("items", [])
-    if not vehicle_id or not title:
-        return error("Cần chọn phương tiện và nhập tiêu đề phiếu.")
-    if not isinstance(raw_items, list):
-        return error("Danh sách hạng mục không hợp lệ.")
+    raw_items = data.get("items")
+    if not title:
+        return error("Cần nhập tiêu đề phiếu.")
+    if not isinstance(raw_items, list) or not raw_items:
+        return error("Phiếu bảo trì phải có ít nhất một hạng mục.")
 
     normalized = []
-    for raw in raw_items:
+    for index, raw in enumerate(raw_items, start=1):
+        if not isinstance(raw, dict):
+            return error("Hạng mục số " + str(index) + " không hợp lệ.")
         try:
-            labor = float(raw.get("labor_cost", 0))
-            quantity = int(raw.get("quantity", 0))
-            part_id = int(raw["part_id"]) if raw.get("part_id") not in (None, "") else None
-        except (TypeError, ValueError, KeyError, AttributeError):
-            return error("Chi phí, số lượng hoặc vật tư không hợp lệ.")
+            labor = parse_non_negative_number(raw.get("labor_cost", 0), "Chi phí công")
+            quantity = parse_non_negative_integer(raw.get("quantity", 0), "Số lượng vật tư")
+            part_value = raw.get("part_id")
+            part_id = None if part_value in (None, "") else parse_non_negative_integer(part_value, "Mã vật tư")
+            if part_id == 0:
+                raise ValueError("Mã vật tư không hợp lệ.")
+        except (TypeError, ValueError, OverflowError) as exc:
+            return error(str(exc))
         item_name = str(raw.get("item_name", "")).strip()
-        if not item_name or labor < 0 or quantity < 0:
-            return error("Mỗi hạng mục cần tên hợp lệ; chi phí và số lượng không được âm.")
-        if part_id is None and quantity:
+        if not item_name:
+            return error("Hạng mục số " + str(index) + " cần có tên.")
+        if part_id is None and quantity > 0:
             return error("Phải chọn vật tư nếu nhập số lượng sử dụng.")
         normalized.append({
             "item_name": item_name, "labor_cost": labor,
@@ -87,15 +119,16 @@ def create_order():
         if not db.execute("SELECT id FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone():
             return error("Không tìm thấy phương tiện.", 404)
 
-        # Validate all referenced parts before inserting anything.
+        part_prices = {}
         for item in normalized:
-            if item["part_id"] is not None:
+            if item["part_id"] is not None and item["part_id"] not in part_prices:
                 part = db.execute(
-                    "SELECT id, is_active FROM spare_parts WHERE id = ?",
+                    "SELECT id, unit_price, is_active FROM spare_parts WHERE id = ?",
                     (item["part_id"],)
                 ).fetchone()
                 if not part or not part["is_active"]:
                     return error("Vật tư không tồn tại hoặc đã ngừng sử dụng.", 404)
+                part_prices[item["part_id"]] = float(part["unit_price"])
 
         code = "WO-" + datetime.now().strftime("%Y%m%d%H%M%S%f")
         cursor = db.execute("""
@@ -105,13 +138,7 @@ def create_order():
         order_id = cursor.lastrowid
         total = 0.0
         for item in normalized:
-            unit_price = 0.0
-            if item["part_id"] is not None:
-                part = db.execute(
-                    "SELECT unit_price FROM spare_parts WHERE id = ?",
-                    (item["part_id"],)
-                ).fetchone()
-                unit_price = float(part["unit_price"])
+            unit_price = part_prices.get(item["part_id"], 0.0)
             line_total = item["labor_cost"] + item["quantity"] * unit_price
             total += line_total
             db.execute("""
