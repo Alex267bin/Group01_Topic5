@@ -2,7 +2,7 @@ name: Python tests
 
 on:
   push:
-    branches: [main, feature/vehicle-maintenance-foundation, feature/phuc-maintenance-flask]
+    branches: [main, feature/vehicle-maintenance-foundation, feature/phuc-maintenance-flask, feature/missing-members-modules]
   pull_request:
     branches: [main, feature/vehicle-maintenance-foundation]
 
