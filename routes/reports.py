@@ -48,17 +48,29 @@ def summary():
 
 @reports_bp.get("/by-vehicle")
 def by_vehicle():
+    year = request.args.get("year")
+    try:
+        year_value = int(year) if year else None
+        if year_value is not None and not 2000 <= year_value <= 2100:
+            raise ValueError()
+    except ValueError:
+        return jsonify({"error": "Năm thống kê không hợp lệ."}), 400
+
+    year_condition = "AND strftime('%Y', mo.completed_at) = ?" if year_value else ""
+    params = [str(year_value)] if year_value else []
     with get_connection() as db:
-        rows = db.execute("""
+        rows = db.execute(f"""
             SELECT v.id AS vehicle_id, v.vehicle_code, v.license_plate,
                    COUNT(mo.id) AS completed_orders,
-                   COALESCE(SUM(mo.total_cost), 0) AS total_cost
+                   COALESCE(SUM(mo.total_cost), 0) AS total_cost,
+                   COALESCE(SUM((SELECT SUM(mi.labor_cost) FROM maintenance_items mi WHERE mi.order_id = mo.id)), 0) AS labor_cost,
+                   COALESCE(SUM((SELECT SUM(mi.quantity * mi.unit_price) FROM maintenance_items mi WHERE mi.order_id = mo.id)), 0) AS material_cost
             FROM vehicles v
             LEFT JOIN maintenance_orders mo
-              ON mo.vehicle_id = v.id AND mo.status = 'COMPLETED'
+              ON mo.vehicle_id = v.id AND mo.status = 'COMPLETED' {year_condition}
             GROUP BY v.id, v.vehicle_code, v.license_plate
             ORDER BY total_cost DESC, v.vehicle_code
-        """).fetchall()
+        """, params).fetchall()
     return jsonify([dict(row) for row in rows])
 
 
@@ -70,12 +82,14 @@ def by_period():
     group_format = "%Y-%m" if period == "month" else "%Y"
     with get_connection() as db:
         rows = db.execute("""
-            SELECT strftime(?, completed_at) AS period,
-                   COUNT(*) AS completed_orders,
-                   COALESCE(SUM(total_cost), 0) AS total_cost
-            FROM maintenance_orders
-            WHERE status = 'COMPLETED' AND completed_at IS NOT NULL
-            GROUP BY strftime(?, completed_at)
+            SELECT strftime(?, mo.completed_at) AS period,
+                   COUNT(DISTINCT mo.id) AS completed_orders,
+                   COALESCE(SUM(mo.total_cost), 0) AS total_cost,
+                   COALESCE(SUM((SELECT SUM(mi.labor_cost) FROM maintenance_items mi WHERE mi.order_id = mo.id)), 0) AS labor_cost,
+                   COALESCE(SUM((SELECT SUM(mi.quantity * mi.unit_price) FROM maintenance_items mi WHERE mi.order_id = mo.id)), 0) AS material_cost
+            FROM maintenance_orders mo
+            WHERE mo.status = 'COMPLETED' AND mo.completed_at IS NOT NULL
+            GROUP BY strftime(?, mo.completed_at)
             ORDER BY period
         """, (group_format, group_format)).fetchall()
     return jsonify([dict(row) for row in rows])
