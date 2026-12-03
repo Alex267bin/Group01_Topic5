@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request
 
 from database.db import get_connection
+from domain.models import MaintenanceOrder, MaintenanceOrderItem
 from services.maintenance import complete_vehicle_schedules
 
 maintenance_orders_bp = Blueprint("maintenance_orders", __name__, url_prefix="/api/maintenance-orders")
@@ -48,7 +49,14 @@ def list_orders():
         params.append(status)
     query += " ORDER BY mo.opened_at DESC, mo.id DESC"
     with get_connection() as db:
-        orders = [dict(row) for row in db.execute(query, params).fetchall()]
+        order_rows = db.execute(query, params).fetchall()
+        orders = []
+        for row in order_rows:
+            order = MaintenanceOrder.from_row(row).to_dict()
+            order["vehicle_code"] = row["vehicle_code"]
+            order["license_plate"] = row["license_plate"]
+            order["creator_name"] = row["creator_name"]
+            orders.append(order)
         for order in orders:
             rows = db.execute("""
                 SELECT mi.*, sp.part_code, sp.part_name
@@ -56,7 +64,13 @@ def list_orders():
                 LEFT JOIN spare_parts sp ON sp.id = mi.part_id
                 WHERE mi.order_id = ? ORDER BY mi.id
             """, (order["id"],)).fetchall()
-            order["items"] = [dict(row) for row in rows]
+            order_items = []
+            for row in rows:
+                item = MaintenanceOrderItem.from_row(row).to_dict()
+                item["part_code"] = row["part_code"]
+                item["part_name"] = row["part_name"]
+                order_items.append(item)
+            order["items"] = order_items
     return jsonify(orders)
 
 
@@ -140,7 +154,9 @@ def create_order():
         total = 0.0
         for item in normalized:
             unit_price = part_prices.get(item["part_id"], 0.0)
-            line_total = item["labor_cost"] + item["quantity"] * unit_price
+            line_total = MaintenanceOrderItem(
+                labor_cost=item["labor_cost"], quantity=item["quantity"], unit_price=unit_price
+            ).calculate_line_total()
             total += line_total
             db.execute("""
                 INSERT INTO maintenance_items
@@ -169,15 +185,12 @@ def update_order_status(order_id):
         ).fetchone()
         if not order:
             return error("Không tìm thấy phiếu bảo trì.", 404)
-        current = order["status"]
-        allowed = {
-            "PENDING": {"IN_PROGRESS", "CANCELLED"},
-            "IN_PROGRESS": {"COMPLETED", "CANCELLED"},
-            "COMPLETED": set(),
-            "CANCELLED": set(),
-        }
-        if target not in allowed[current]:
-            return error("Không thể chuyển phiếu từ " + current + " sang " + target + ".")
+        order_model = MaintenanceOrder.from_row(order)
+        current = order_model.status
+        try:
+            order_model.transition_to(target)
+        except ValueError as exc:
+            return error(str(exc))
 
         items = db.execute("""
             SELECT part_id, SUM(quantity) AS quantity
