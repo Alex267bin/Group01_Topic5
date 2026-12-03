@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from database.db import get_connection
+from domain.models import SparePart
 
 spare_parts_bp = Blueprint("spare_parts", __name__, url_prefix="/api/spare-parts")
 
@@ -41,7 +42,7 @@ def list_spare_parts():
             rows = db.execute(
                 "SELECT * FROM spare_parts WHERE is_active = 1 ORDER BY part_name"
             ).fetchall()
-    return jsonify([dict(row) for row in rows])
+    return jsonify([SparePart.from_row(row).to_dict() for row in rows])
 
 
 @spare_parts_bp.post("")
@@ -93,10 +94,15 @@ def update_spare_part(part_id):
 @spare_parts_bp.delete("/<int:part_id>")
 def deactivate_spare_part(part_id):
     with get_connection() as db:
-        cursor = db.execute(
-            "UPDATE spare_parts SET is_active = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND is_active = 1",
-            (part_id,),
-        )
-        if cursor.rowcount == 0:
+        row = db.execute(
+            "SELECT * FROM spare_parts WHERE id = ? AND is_active = 1", (part_id,)
+        ).fetchone()
+        if not row:
             return error("Không tìm thấy vật tư đang hoạt động.", 404)
+        part = SparePart.from_row(row)
+        part.deactivate()
+        db.execute(
+            "UPDATE spare_parts SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (part.is_active, part_id),
+        )
     return jsonify({"message": "Đã ngừng kinh doanh vật tư."})

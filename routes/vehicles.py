@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from database.db import get_connection
+from domain.models import Vehicle
 from services.maintenance import refresh_vehicle_maintenance_status
 
 vehicles_bp = Blueprint("vehicles", __name__, url_prefix="/api/vehicles")
@@ -73,7 +74,7 @@ def list_vehicles():
         params.append(maintenance_status)
     query += " ORDER BY vehicle_code"
     with get_connection() as db:
-        rows = [dict(row) for row in db.execute(query, params).fetchall()]
+        rows = [Vehicle.from_row(row).to_dict() for row in db.execute(query, params).fetchall()]
     return jsonify(rows)
 
 
@@ -115,7 +116,7 @@ def get_vehicle(vehicle_id):
         schedules = db.execute("""
             SELECT * FROM maintenance_schedules WHERE vehicle_id = ? ORDER BY id
         """, (vehicle_id,)).fetchall()
-    result = dict(row)
+    result = Vehicle.from_row(row).to_dict()
     result["maintenance_schedules"] = [dict(item) for item in schedules]
     return jsonify(result)
 
@@ -172,10 +173,11 @@ def update_odo(vehicle_id):
         if not vehicle:
             return fail("Không tìm thấy phương tiện.", 404)
         previous = vehicle["current_odo"]
-        if new_odo < previous:
-            return fail("ODO mới phải lớn hơn hoặc bằng ODO hiện tại.")
-        if new_odo == previous:
-            return fail("ODO mới phải lớn hơn ODO hiện tại.")
+        vehicle_model = Vehicle(current_odo=previous)
+        try:
+            vehicle_model.update_odometer(new_odo)
+        except ValueError as exc:
+            return fail(str(exc))
         db.execute(
             "UPDATE vehicles SET current_odo = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (new_odo, vehicle_id)
