@@ -2,6 +2,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request
 
 from database.db import get_connection
+from domain.models import Incident
 
 incidents_bp = Blueprint("incidents", __name__, url_prefix="/api/incidents")
 VALID_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
@@ -29,7 +30,12 @@ def list_incidents():
     query += " ORDER BY i.reported_at DESC, i.id DESC"
     with get_connection() as db:
         rows = db.execute(query, params).fetchall()
-        result = [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            item = Incident.from_row(row).to_dict()
+            item["vehicle_code"] = row["vehicle_code"]
+            item["license_plate"] = row["license_plate"]
+            result.append(item)
         for item in result:
             order = db.execute(
                 "SELECT id, order_code, status FROM maintenance_orders WHERE incident_id = ? ORDER BY id DESC LIMIT 1",
@@ -75,9 +81,11 @@ def update_incident_status(incident_id):
         ).fetchone()
         if not incident:
             return error("Không tìm thấy báo cáo sự cố.", 404)
-        expected = TRANSITIONS.get(incident["status"])
-        if target != expected:
-            return error(f"Không thể chuyển {incident['status']} sang {target or 'trạng thái trống'}.")
+        incident_model = Incident.from_row(incident)
+        try:
+            incident_model.transition_to(target)
+        except ValueError as exc:
+            return error(str(exc))
         resolved_at = datetime.now().isoformat(timespec="seconds") if target == "RESOLVED" else None
         db.execute(
             "UPDATE incident_reports SET status = ?, resolved_at = ? WHERE id = ?",
