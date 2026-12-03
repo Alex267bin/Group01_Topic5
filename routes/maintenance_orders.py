@@ -3,7 +3,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request
 
 from database.db import get_connection
-from domain.models import MaintenanceOrder, MaintenanceOrderItem
+from domain.models import MaintenanceOrder, MaintenanceOrderItem, SparePart
 from services.maintenance import complete_vehicle_schedules
 
 maintenance_orders_bp = Blueprint("maintenance_orders", __name__, url_prefix="/api/maintenance-orders")
@@ -202,24 +202,35 @@ def update_order_status(order_id):
         if target == "IN_PROGRESS":
             for item in items:
                 stock = db.execute(
-                    "SELECT quantity_in_stock, part_name FROM spare_parts WHERE id = ? AND is_active = 1",
+                    "SELECT * FROM spare_parts WHERE id = ? AND is_active = 1",
                     (item["part_id"],)
                 ).fetchone()
                 if not stock:
                     return error("Một vật tư trong phiếu không còn khả dụng.")
-                if stock["quantity_in_stock"] < item["quantity"]:
-                    return error("Không đủ tồn kho vật tư: " + stock["part_name"] + ".", 409)
+                part = SparePart.from_row(stock)
+                if part.quantity_in_stock < item["quantity"]:
+                    return error("Không đủ tồn kho vật tư: " + str(part.part_name) + ".", 409)
             for item in items:
+                stock = db.execute(
+                    "SELECT * FROM spare_parts WHERE id = ?", (item["part_id"],)
+                ).fetchone()
+                part = SparePart.from_row(stock)
+                part.adjust_stock(-item["quantity"])
                 db.execute(
-                    "UPDATE spare_parts SET quantity_in_stock = quantity_in_stock - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-                    (item["quantity"], item["part_id"])
+                    "UPDATE spare_parts SET quantity_in_stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (part.quantity_in_stock, item["part_id"])
                 )
 
         if target == "CANCELLED" and current == "IN_PROGRESS":
             for item in items:
+                stock = db.execute(
+                    "SELECT * FROM spare_parts WHERE id = ?", (item["part_id"],)
+                ).fetchone()
+                part = SparePart.from_row(stock)
+                part.adjust_stock(item["quantity"])
                 db.execute(
-                    "UPDATE spare_parts SET quantity_in_stock = quantity_in_stock + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-                    (item["quantity"], item["part_id"])
+                    "UPDATE spare_parts SET quantity_in_stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (part.quantity_in_stock, item["part_id"])
                 )
 
         started_at = datetime.now().isoformat(timespec="seconds") if target == "IN_PROGRESS" else None
