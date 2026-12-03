@@ -4,7 +4,6 @@ These dataclasses are lightweight domain objects, not an ORM. SQL and
 transaction handling remain in the Flask route/database layer.
 """
 from dataclasses import asdict, dataclass, fields
-from typing import Any
 
 
 class RowModel:
