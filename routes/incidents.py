@@ -6,8 +6,6 @@ from domain.models import Incident
 
 incidents_bp = Blueprint("incidents", __name__, url_prefix="/api/incidents")
 VALID_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
-TRANSITIONS = {"OPEN": "PROCESSING", "PROCESSING": "RESOLVED"}
-
 
 def error(message, status=400):
     return jsonify({"error": message}), status
